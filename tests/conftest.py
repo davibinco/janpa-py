@@ -1,4 +1,10 @@
+import contextlib
+
 import pytest
+
+# psi4 must load its libxc before pyscf.dft (pulled in by pyscf.tools.molden) loads pyscf's, else psi4 fails to import on macOS
+with contextlib.suppress(ImportError):
+    import psi4  # noqa: F401
 from pyscf import gto, scf
 from pyscf.tools import molden as pyscf_molden
 

@@ -58,3 +58,12 @@ def test_h2co_tz_naos_orthonormal(h2co_tz_molden_path):
     c = res.nao_to_ao
     assert np.allclose(c @ res.overlap_matrix @ c.T, np.eye(len(c)), atol=1e-9)
     assert np.allclose(res.npa_charges, [0.3930297, -0.5690580, 0.0880141, 0.0880141], atol=1e-6)
+
+
+def test_rhf_has_no_spin_densities(h2co_molden_path):
+    """RHF MOLDEN files label every MO Alpha, which must not be read as an open-shell input."""
+    mf = MoldenFile.load(h2co_molden_path)
+    mf.coords_to_au()
+    mf.to_unnormalized_primitive_coefs()
+    res = run_npa(mf)
+    assert res.sds_nao_alpha is None and res.sds_nao_beta is None

@@ -42,6 +42,8 @@ def _run_janpa_pipeline(wfn, thres=1e-9, silent=True, custom_edges=None):
     bs = wfn.basisset()
     if not bs.has_puream() and bs.max_am() >= 2:
         raise ValueError("JANPA needs spherical basis functions, set the psi4 option 'puream' to True")
+    if not wfn.same_a_b_orbs():
+        raise NotImplementedError("UHF is supported only through the pyscf interface (janpa.janpa_interface)")
 
     with tempfile.TemporaryDirectory() as tmpdir:
         molden_in = os.path.join(tmpdir, "temp.molden")
