@@ -84,3 +84,35 @@ def test_psi4_cartesian_d_rejected():
     mol, wfn = _psi4_scf("6-31g*", puream=False)
     with pytest.raises(ValueError, match="puream"):
         generate_CLPO_molecule_edges(mol, wfn)
+
+
+def _psi4_oh_uhf():
+    psi4.core.clean()
+    psi4.core.be_quiet()
+    psi4.set_options({"basis": "6-31g", "reference": "uhf", "puream": True, "scf_type": "pk",
+                      "e_convergence": 1e-10, "d_convergence": 1e-10})
+    mol = psi4.geometry("0 2\nO 0 0 0\nH 0 0 0.97\nsymmetry c1")
+    _, wfn = psi4.energy("scf", molecule=mol, return_wfn=True)
+    return mol, wfn
+
+
+def test_psi4_uhf_radical_matches_pyscf():
+    """UHF OH gives one orthonormal CLPO set per spin, with the same graphs as PySCF, and spin_average gives one set."""
+    mol, wfn = _psi4_oh_uhf()
+    s = np.asarray(psi4.core.MintsHelper(wfn.basisset()).ao_overlap())
+    nbf = wfn.basisset().nbf()
+    clpo, graph = generate_CLPO_molecule_edges(mol, wfn)
+    assert clpo.shape == (2, nbf, nbf) and len(graph) == 2
+    for c in clpo:
+        assert np.allclose(c @ s @ c.T, np.eye(nbf), atol=1e-8)
+    assert len(graph[0]) == len(graph[1]) + 1  # the alpha spin has the extra lone pair
+
+    pmol = gto.M(atom="O 0 0 0; H 0 0 0.97", basis="6-31g", spin=1, verbose=0)
+    _, graph_pyscf = pyscf_CLPO_edges(pmol, scf.UHF(pmol).run(conv_tol=1e-10))
+    # the two programs order the CLPOs differently, so compare the node sizes, not the indices
+    assert [sorted(map(len, g)) for g in graph] == [sorted(map(len, g)) for g in graph_pyscf]
+
+    clpo_avg, graph_avg = generate_CLPO_molecule_edges(mol, wfn, spin_average=True)
+    assert clpo_avg.shape == (nbf, nbf) and np.allclose(clpo_avg @ s @ clpo_avg.T, np.eye(nbf), atol=1e-8)
+    assert generate_HAO_molecule(mol, wfn).shape == (2, nbf, nbf)
+    assert generate_HAO_molecule(mol, wfn, spin_average=True).shape == (nbf, nbf)

@@ -2,7 +2,7 @@ import numpy as np
 from warnings import warn
 from janpa.clpo.lodesc import LO_TYPE_RY, LO_TYPE_LP, LO_TYPE_BD, LO_TYPE_NB
 
-def extract_clpo_graph_from_janpa(npa_res, clpo_res):
+def extract_clpo_graph_from_janpa(npa_res, clpo_res, sds_nao=None):
     """
     Extracts the CLPO graph (edges) directly from janpa-py results,
     mimicking the exact behavior of sunrise's extract_clpo_graph.
@@ -13,6 +13,8 @@ def extract_clpo_graph_from_janpa(npa_res, clpo_res):
         The result object from run_npa().
     clpo_res : CLPOResult
         The result object from create_clpos().
+    sds_nao : ndarray, optional
+        The density the CLPOs were built from, the total one (npa_res.sds_nao) by default.
         
     Returns:
     --------
@@ -29,7 +31,9 @@ def extract_clpo_graph_from_janpa(npa_res, clpo_res):
     
     # 2. Compute the SDS matrix in the CLPO basis
     # sds_nao is (n_nao, n_nao)
-    sds_clpo = Q.T @ npa_res.sds_nao @ Q
+    if sds_nao is None:
+        sds_nao = npa_res.sds_nao
+    sds_clpo = Q.T @ sds_nao @ Q
     
     # 3. Extract occupancies (diagonal elements)
     occupancies = np.diag(sds_clpo)
