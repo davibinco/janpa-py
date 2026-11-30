@@ -25,11 +25,11 @@ dev = [
     "pytest>=7.0",
     "pytest-cov",
     "ruff",
-    "pyscf>=2.4",  # Added for test fixtures
+    "pyscf>=2.4,!=2.15.1",  # Added for test fixtures; 2.15.1 has no macOS wheel and a broken sdist
     "networkx>=3.0",  # Reference for the matching tests
 ]
 pyscf = [
-    "pyscf>=2.4",
+    "pyscf>=2.4,!=2.15.1",
 ]
 
 [project.scripts]
