@@ -86,13 +86,20 @@ def test_clpo_interface_orthonormal():
 
 
 def test_uhf_closed_shell_matches_rhf():
-    """UHF on a closed-shell molecule has 2 D_alpha = 2 D_beta = D, so each spin gives the RHF CLPOs and graph."""
+    """UHF on a closed-shell molecule has 2 D_alpha = 2 D_beta = D, so each spin gives the RHF CLPOs and graph, up to
+    rotations among hybrids of equal occupancy, which numerical noise (e.g. the BLAS) decides: compare the CLPO
+    occupations, not the coefficients."""
     mol = gto.M(atom="C 0 0 0; O 0 0 1.205; H 0 0.943 -0.587; H 0 -0.943 -0.587", basis="6-31g", verbose=0)
-    clpo_r, graph_r = generate_CLPO_molecule_edges(mol, scf.RHF(mol).run(conv_tol=1e-12))
+    rhf = scf.RHF(mol).run(conv_tol=1e-12)
+    clpo_r, graph_r = generate_CLPO_molecule_edges(mol, rhf)
     clpo_u, graph_u = generate_CLPO_molecule_edges(mol, scf.UHF(mol).run(conv_tol=1e-12))
     assert clpo_u.shape == (2,) + clpo_r.shape
     assert graph_u == (graph_r, graph_r)
-    assert np.allclose(np.abs(clpo_u), np.abs(clpo_r), atol=1e-5)
+    s = mol.intor("int1e_ovlp")
+    sds = s @ rhf.make_rdm1() @ s
+    for c in clpo_u:
+        assert np.allclose(c @ s @ c.T, np.eye(mol.nao), atol=1e-10)
+        assert np.allclose(np.diag(c @ sds @ c.T), np.diag(clpo_r @ sds @ clpo_r.T), atol=1e-6)
 
 
 def test_uhf_radical():
