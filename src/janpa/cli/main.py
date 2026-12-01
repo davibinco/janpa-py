@@ -154,7 +154,13 @@ def main() -> None:
         edges=args.edges
     )
     
-    clpo_res = create_clpos(npa_res.sds_nao, npa_res.nao, molden.centers, clpo_opts)
+    if npa_res.sds_nao_alpha is None:
+        create_clpos(npa_res.sds_nao, npa_res.nao, molden.centers, clpo_opts)
+    else:
+        # Twice the spin density keeps the closed-shell occupancy cuts, i.e. 0.5 e per spin as in open-shell NBO
+        for label, sds in (("ALPHA", npa_res.sds_nao_alpha), ("BETA", npa_res.sds_nao_beta)):
+            print(f"\n{label} SPIN CLPOs (occupancies are twice the {label.lower()} ones)\n")
+            create_clpos(2 * sds, npa_res.nao, molden.centers, clpo_opts)
     print_stars()
     
     print("Atomic connectivity analysis based on CLPO bonding graph:")

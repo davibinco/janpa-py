@@ -193,6 +193,8 @@ class NPAResult:
     density_matrix: np.ndarray | None = None
     sds: np.ndarray | None = None
     sds_nao: np.ndarray | None = None
+    sds_nao_alpha: np.ndarray | None = None  # per-spin S.D.S in the NAO basis, None for spin-restricted input
+    sds_nao_beta: np.ndarray | None = None
     nao_to_ao: np.ndarray | None = None
     overlap_nao: np.ndarray | None = None
     wiberg_indices: np.ndarray | None = None
@@ -209,6 +211,8 @@ class NPA:
         self.d_global: np.ndarray | None = None
         self.s05ds05: np.ndarray | None = None
         self.sds: np.ndarray | None = None
+        self.sds_alpha: np.ndarray | None = None  # S.D.S per spin, only for spin-unrestricted input
+        self.sds_beta: np.ndarray | None = None
         self.pnao_overlap_matrix: np.ndarray | None = None
         self.sds_pnao: np.ndarray | None = None
         self.nao_to_ao: np.ndarray | None = None
@@ -342,10 +346,12 @@ class NPA:
             print("First-order reduced density matrix is OK.")
             
         print()
-        n_alpha = sum(1 for mo in molden.mos if mo.spin > 0)
-        if n_alpha != 0 and n_alpha != n_mo and n_alpha != n_mo // 2:
-            print("WARNING: the system seems to be opened-shell!\nNote that this case is current not supported so that the obtained results will be meaningless!")
-            
+        # RHF writers label every MO "Alpha" too, so only beta MOs mark a spin-unrestricted input.
+        is_beta = np.array([mo.spin < 0 for mo in molden.mos])
+        if is_beta.any():
+            print("Spin-unrestricted input: NAOs from the total density, alpha and beta densities kept for the CLPOs.")
+
+
         self.ao_names = create_nao_labels(self.basis)
         print_matrix(overlap_matrix, "The Overlap Matrix in spherical function AO basis:", self.ao_names, self.ao_names, self.options.S_Matrix_File.get_string(), self.options.MatrixFloatNumberFormat.get_string(), self.options.MatrixLineWidth.get_int())
         
@@ -353,6 +359,11 @@ class NPA:
         mo_occ = np.array([mo.occupancy for mo in molden.mos])
         self.d_global = (mo_coef_matrix.T * mo_occ) @ mo_coef_matrix
         self.d_global = 0.5 * (self.d_global + self.d_global.T)
+        if is_beta.any():
+            d_beta = (mo_coef_matrix[is_beta].T * mo_occ[is_beta]) @ mo_coef_matrix[is_beta]
+            d_beta = 0.5 * (d_beta + d_beta.T)
+            self.sds_beta = overlap_matrix @ d_beta @ overlap_matrix
+            self.sds_alpha = overlap_matrix @ (self.d_global - d_beta) @ overlap_matrix
         print("done.")
         
         print_matrix(self.d_global, "The D density Matrix in spherical function AO basis:", self.ao_names, self.ao_names, self.options.D_Matrix_File.get_string(), self.options.MatrixFloatNumberFormat.get_string(), self.options.MatrixLineWidth.get_int())
@@ -887,6 +898,8 @@ def run_npa(molden: MoldenFile, options: NPAOptions | None = None) -> NPAResult:
         density_matrix=npa.d_global,
         sds=npa.sds,
         sds_nao=npa.sds_nao,
+        sds_nao_alpha=None if npa.sds_alpha is None else npa.nao_to_ao @ npa.sds_alpha @ npa.nao_to_ao.T,
+        sds_nao_beta=None if npa.sds_beta is None else npa.nao_to_ao @ npa.sds_beta @ npa.nao_to_ao.T,
         nao_to_ao=npa.nao_to_ao,
         overlap_nao=npa.overlap_nao,
         wiberg_indices=bond_indexes_generic(len(npa.centers), npa.nao, npa.sds_nao)
