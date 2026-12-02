@@ -1,3 +1,5 @@
+This repository is deprecated in favor of [https://github.com/tequilahub/janpa-py](https://github.com/tequilahub/janpa-py).
+
 # janpa-py
 
 A fast, pure-Python port of [JANPA](https://janpa.sourceforge.net/) for Natural Population Analysis (NPA) and localized orbitals (CLPO/AHO). This library provides native Python implementations of the 7-step NPA algorithm and Chemist's Localized Property-optimized Orbitals (CLPO) using `numpy` and `scipy`, completely eliminating the need for Java binaries or temporary disk I/O.
